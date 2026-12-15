@@ -1,0 +1,42 @@
+name: Build iOS Importer IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/SwiftDroidImporter/**"
+      - ".github/workflows/build-ios-ipa.yml"
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build unsigned iOS app
+        run: |
+          set -euo pipefail
+          cd ios/SwiftDroidImporter
+          xcodebuild \
+            -project SwiftDroidImporter.xcodeproj \
+            -scheme SwiftDroidImporter \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            -derivedDataPath build
+          APP="$(find build/Build/Products/Release-iphoneos -name '*.app' -maxdepth 1 | head -1)"
+          test -n "$APP"
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry "$GITHUB_WORKSPACE/SwiftDroidImporter-unsigned.ipa" Payload
+          unzip -l "$GITHUB_WORKSPACE/SwiftDroidImporter-unsigned.ipa" | head
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SwiftDroidImporter-unsigned
+          path: SwiftDroidImporter-unsigned.ipa
+          if-no-files-found: error
